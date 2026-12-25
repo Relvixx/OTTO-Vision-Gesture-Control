@@ -4,10 +4,16 @@
 
 A webcam-driven interface for an open-source Otto DIY biped, built and integrated by [Rahul (@relvixx)](https://github.com/relvixx). Hand landmarks are interpreted on a laptop and mapped to five commands. An ESP32 executes bounded walking and turning gaits over USB serial, with explicit command acknowledgements and fault handling.
 
-<p align="center">
-  <img src="assets/prototype.jpg" width="304" alt="White and purple OTTO prototype with visible ESP32 and four-servo biped chassis">
-  <br><em>Physical prototype, cropped from the earlier development recording. This is not a validation of the final gait profile.</em>
-</p>
+## Project Demonstration
+
+### Physical Robot Demonstration
+
+An earlier prototype demonstration of webcam-based hand gesture
+commands controlling the physical OTTO biped robot.
+
+
+https://github.com/user-attachments/assets/58dad34b-929f-4a7c-8f7a-9193d0441b5c
+
 
 **Release candidate v1.4** • Python 3.12 • ESP32 • MediaPipe Tasks • OpenCV
 
