@@ -4,26 +4,42 @@
 
 The December 25 source audit ZIP was the authoritative source for the Python controller. It contained v1.3 runtime code, an older one-cycle firmware and stale tests. The firmware has been reconciled against the user's later pasted three-profile sketch (profile 2 default). Both firmware sketches now default to motion locked. The original four pin and EEPROM mappings were retained. The geometry thresholds were not retuned.
 
-## Automated checks
+## 1. Verified software and camera-only functionality
 
-Executed in a host workspace with Python 3.12.16 and g++:
+On December 25, 2026, the packaged v1.4 release candidate was tested successfully on an Ubuntu 24.04 LTS laptop with Python 3.12.3:
 
-- 24 Python unittest cases passed: geometry (synthetic and approximate manual landmarks from earlier recordings), neutral arming, hold/release, stale frames, protocol and matched IDs, timeout, reset, explicit handshake rejection, mocked errno 19, port ownership, kernel over-current response, latched fault and bounded preview retries.
-- 5 C++ host mock scenarios passed: locked firmware with valid and invalid trims; simulated permitted motion with valid and invalid trims; locked calibration. Motion mocks also verify profile timings, pin mapping, signed trims, all five commands and discarding a queued command. Calibration lock test verifies no attachment, movement or EEPROM writes.
-- Host mocks stub Arduino, EEPROM and Otto library calls. They are not actual Arduino compilation or electrical testing.
+- All 24 Python unit tests passed locally.
+- All required Python dependencies installed successfully.
+- Live webcam inference worked with the existing MediaPipe model.
+- All five gestures were recognized successfully: Walk Forward, Walk Backward, Turn Left, Turn Right, and Home.
+- Hold-to-move repetition worked.
+- Controller shutdown completed successfully.
+- The GitHub Actions "Host checks" workflow passed.
 
-## Original physical observations (developer's report)
+These results verify the packaged software and camera-based recognition on the listed host environment. They do not establish Arduino compilation, servo actuation, electrical safety, or physical robot performance.
+
+## 2. Host-side simulated firmware testing
+
+The host-side validation also includes 5 successful C++ firmware mock scenarios:
+
+- Locked firmware with valid and invalid trims.
+- Simulated permitted motion with valid and invalid trims.
+- Locked calibration.
+
+The motion mocks verify profile timings, pin mapping, signed trims, all five commands, and discarding a queued command. The calibration lock test verifies no attachment, movement, or EEPROM writes. Host mocks stub Arduino, EEPROM, and Otto library calls; they are not actual Arduino compilation or electrical testing.
+
+## 3. Earlier physical prototype observations
 
 - During development the five gestures were recognized and manual commands returned BUSY/DONE.
 - Stored trims reported on December 25: four +0 values; the operator said motion was better following gait tuning.
 - Earlier mobile/screen recordings showed prototype actuation; they are not footage of this packaged revision. The included still is a cropped frame from the mobile recording, not a claim of successful distance or turning.
 - Earlier powered USB-only trials showed repeated over-current and camera/serial disconnects. The exact electrical cause/PCB routing remains unverified.
 
-## Not yet established
+## 4. Pending physical hardware validation for the packaged revision
 
 - Arduino IDE compilation with the original laptop's installed ESP32 core and library versions for this revision.
-- Live camera inference with the newly packaged source or any newly downloaded model.
+- Physical servo actuation and gait behavior with the packaged revision.
+- Repeatable motion and safety under a verified servo power arrangement.
 - Quantified command latency, recognition accuracy, forward distance, yaw angle, stall current or long-duration operation.
-- Repeatable gait and safety under a verified servo power arrangement.
 
 The project is a functional integration prototype with reproducible host checks, not a safety-certified or production-ready robot. Do not publish unsupported performance claims.

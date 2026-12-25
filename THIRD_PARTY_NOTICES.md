@@ -9,6 +9,8 @@
 
 Each dependency remains subject to its own license and notices. Only integration source, tests, docs and a cropped user-provided prototype image are included, not library binaries or the original CAD models.
 
-## Project license decision pending
+## Project license
 
-The audit did not include a project license. The author must confirm ownership/permissions for the integration and select a license before public release. GPL-3.0 is a candidate to review for firmware compatibility with OttoDIYLib; do not assume a permissive license covers a combined firmware binary. No project-wide license is granted by this document. No compiled firmware is distributed. This is a publication checklist, not legal advice.
+The project integration source code is licensed under the GNU General Public License v3.0 (GPL-3.0). See the existing [LICENSE](LICENSE) file for the full terms.
+
+This GPL-3.0 license applies to the integration code authored for this project. It does not claim ownership of the original Otto DIY robot design, OttoDIYLib, or the MediaPipe model; those components remain subject to their respective owners' licenses and terms.
