@@ -15,6 +15,14 @@ commands controlling the physical OTTO biped robot.
 https://github.com/user-attachments/assets/58dad34b-929f-4a7c-8f7a-9193d0441b5c
 
 
+### Live Hand Gesture Recognition
+
+Real-time hand landmark detection, gesture classification
+and motion command generation using MediaPipe and OpenCV.
+
+https://github.com/user-attachments/assets/68efd2aa-c2d6-4814-902d-3aa97ae6a112
+
+
 **Release candidate v1.4** • Python 3.12 • ESP32 • MediaPipe Tasks • OpenCV
 
 > **Prototype status:** The vision-to-serial pipeline and manual command acknowledgements worked on the original hardware. The operator reported improved movement after gait tuning. Repeatable walking distances, turning angles, and safe servo power have not been validated for this packaged revision. The repository defaults to camera-only mode; both firmware sketches default to diagnostics-only.
