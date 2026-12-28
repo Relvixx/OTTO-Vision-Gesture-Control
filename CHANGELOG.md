@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased — portfolio documentation
+- Reorganized the README around the actual prototype, demonstration evidence, technical architecture and engineering decisions.
+- Recorded an independent re-run of the existing host checks and retained the distinction between verified software and pending physical hardware validation.
+- No host controller, firmware, dependency or safety-lock behavior changed.
+
 ## v1.4 — release candidate (2026-12-25)
 - Reconciled archived Python v1.3 with the user's latest three-profile ESP32 sketch; kept profile 2 as the default.
 - Added separate guarded calibration tool; renamed macro-conflicting parameter.

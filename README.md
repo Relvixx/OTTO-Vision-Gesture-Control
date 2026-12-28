@@ -1,168 +1,169 @@
-# OTTO — Vision-Based Gesture-Controlled Biped Robot
+# OTTO Vision Gesture Control
 
-**Human–robot interaction · Computer vision · Embedded robotics**
+**Webcam-driven human–robot interaction for an ESP32-powered biped robot**
 
-A webcam-driven interface for an open-source Otto DIY biped, built and integrated by [Rahul (@relvixx)](https://github.com/relvixx). Hand landmarks are interpreted on a laptop and mapped to five commands. An ESP32 executes bounded walking and turning gaits over USB serial, with explicit command acknowledgements and fault handling.
+[![Host checks](https://github.com/Relvixx/OTTO-Vision-Gesture-Control/actions/workflows/checks.yml/badge.svg)](https://github.com/Relvixx/OTTO-Vision-Gesture-Control/actions/workflows/checks.yml) [![GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
-## Project Demonstration
+A robotics integration project by **Rahul Chaudhari**. A laptop detects hand landmarks, classifies five gestures and sends bounded movement commands to an open-source Otto DIY biped over USB serial. The focus is reliable perception-to-actuation communication and explicit handling of ambiguous observations and hardware faults.
 
-### Physical Robot Demonstration
+| Physical prototype | Engineering scope |
+|---|---|
+| <img src="assets/prototype.jpg" alt="Cropped photo of the actual OTTO physical prototype" width="320"> | **Perception:** MediaPipe Hand Landmarker + OpenCV<br>**Decision:** rule-based gesture classification and temporal gating<br>**Interface:** request IDs, acknowledgements and one in-flight command<br>**Actuation:** ESP32, OttoDIYLib and four SG90 servos<br>**Status:** v1.4 release candidate; camera-only verified, packaged hardware retest pending |
 
-An earlier prototype demonstration of webcam-based hand gesture
-commands controlling the physical OTTO biped robot.
+The prototype photo is from earlier development, not evidence of a new hardware test.
 
+> [!IMPORTANT]
+> The default host mode is camera-only and both firmware sketches are motion-locked. Earlier USB-powered servo tests produced over-current events and device disconnects. Do not repeat that unverified arrangement. See [Hardware safety and setup](docs/hardware_setup.md). Software acknowledgements are not electrical or locomotion measurements.
+
+## Demonstrations
+
+**Earlier physical prototype — hand gesture commands controlling the biped.**
 
 https://github.com/user-attachments/assets/58dad34b-929f-4a7c-8f7a-9193d0441b5c
 
-
-### Live Hand Gesture Recognition
-
-Real-time hand landmark detection, gesture classification
-and motion command generation using MediaPipe and OpenCV.
+**Webcam recognition — hand landmarks, classification and command generation.**
 
 https://github.com/user-attachments/assets/68efd2aa-c2d6-4814-902d-3aa97ae6a112
 
+The physical footage predates this packaged revision. No repeatable walking distance or turning angle is claimed.
 
-**Release candidate v1.4** • Python 3.12 • ESP32 • MediaPipe Tasks • OpenCV
-
-> **Prototype status:** The vision-to-serial pipeline and manual command acknowledgements worked on the original hardware. The operator reported improved movement after gait tuning. Repeatable walking distances, turning angles, and safe servo power have not been validated for this packaged revision. The repository defaults to camera-only mode; both firmware sketches default to diagnostics-only.
-
-## How it works
+## System architecture
 
 ```mermaid
 flowchart LR
-    A[Webcam] --> B[MediaPipe hand landmarks]
-    B --> C[Geometry classifier]
-    C --> D[Gesture stability gate]
-    D --> E[USB serial: one request]
-    E --> F[ESP32 + OttoDIYLib]
-    F --> G[Four SG90 servos]
-    F -->|BUSY / DONE| E
+    A["Webcam"] --> B["MediaPipe<br/>21 hand landmarks"]
+    B --> C["Geometry classifier"]
+    C --> D["Temporal gesture gate"]
+    D --> E["USB serial<br/>one request at a time"]
+    E --> F["ESP32 + OttoDIYLib"]
+    F --> G["Four SG90 servos"]
+    F -->|"BUSY / DONE + request ID"| E
     E --> D
-    H[Camera / serial fault] --> I[Latch motion off]
+    H["Camera / serial fault"] --> I["Latch motion off"]
     I --> E
 ```
 
-The camera runs locally. The hand classifier uses an aspect-corrected 21-landmark representation, relative finger reach, straightness and thumb–index distance. It is a **rule-based classifier on pretrained landmarks**, not a custom-trained model. Uncertain and multi-hand observations produce no movement.
+The vision pipeline runs locally and uses a pretrained hand-landmark model plus deterministic geometric rules. It is not a custom-trained model or autonomous navigation system.
 
-### Gesture controls
+## Gesture mapping
 
-| Pose (one hand) | Command | Action |
-| --- | :---: | --- |
+| Gesture (one hand) | Command | Robot action |
+|---|:---:|---|
 | Open palm, four fingers extended | 1 | Walk forward |
-| Index finger extended; other three curled | 2 | Walk backward |
+| Index finger extended, others curled | 2 | Walk backward |
 | Index and middle fingers extended | 3 | Turn left |
 | Thumb–index pinch, other three fingers extended | 4 | Turn right |
 | Closed fist | 0 | Home once |
-| No hand / uncertain / two hands | — | No new gait |
+| No hand, uncertain pose or multiple hands | — | No new movement |
 
-Start with a neutral pose (no hand or fist). Hold a direction to repeat it after the previous action completes. Release the gesture to stop issuing new actions; a gait already accepted can still finish. Home is **not** an emergency stop.
+Neutral arms the controller. Hold a directional gesture to repeat only after the previous action completes. Releasing the gesture stops new commands; it does not interrupt a gait that was already accepted. Home is **not** an emergency stop.
 
-## Try it safely — camera-only
+## Engineering decisions
 
-Tested development environment: Ubuntu 24.04, Python 3.12.3; the supplied launch script supports Python 3.10–3.12 where dependencies are available. No Arduino, robot or serial connection is required for this mode.
+| Challenge | Implementation | Practical boundary |
+|---|---|---|
+| Noisy gesture observations | 350 ms neutral arming, 400 ms stable gesture; reject ambiguity | Recognition accuracy is not quantified |
+| Stale camera frames | Disarm after a gap greater than 750 ms | No new motion until a fresh, valid observation |
+| Serial backlog | One outstanding request; match request ID and completion | A five-second timeout stops new commands; no movement retry |
+| USB failures or controller reset | Session fault latch and bounded camera-only recovery | Hardware cannot reattach in the same session |
+| Servo calibration | Signed EEPROM trims, explicit save after preview | No automatic power/current or joint-angle measurement |
+| Repeatable comparison | Three configurable gait profiles | Distances and turning angles still need measurement |
 
-1. Extract the repository and open a terminal inside its root.
-2. Obtain the MediaPipe model. For the original development laptop, copy the **existing** `hand_landmarker.task` from the old project to the root of this folder. For a fresh system, download Hand Landmarker (full) from the [official Google model page](https://developers.google.com/edge/mediapipe/solutions/vision/hand_landmarker#models) and save the task bundle as `hand_landmarker.task`. See [model notes](docs/model.md).
-3. Start the controller:
+See [architecture and serial protocol](docs/architecture.md) for message examples and implementation boundaries.
 
-   ```bash
-   bash run.sh
-   ```
+## Camera-only quick start
 
-   The first launch creates a virtual environment and installs the pinned dependencies. If Ubuntu reports missing venv support, install the matching `python3-venv` package. Subsequent launches reuse the environment.
+No robot, Arduino, servo power or serial connection is required.
 
-4. Show a fist or remove your hand, then try each gesture. The overlay displays recognition and simulated commands. Press **Q** or **Esc** to quit; Ctrl+C in the terminal is also supported.
+1. Clone or extract the repository. Use Python 3.10–3.12 where the pinned dependencies are available; the recorded development environment is Ubuntu 24.04 / Python 3.12.3.
+2. Obtain the pretrained full Hand Landmarker task bundle from the [official MediaPipe model page](https://developers.google.com/edge/mediapipe/solutions/vision/hand_landmarker#models), or copy the existing local bundle from the original development workspace. Name it `hand_landmarker.task` at the repository root. The model is intentionally not redistributed. See [model provenance](docs/model.md).
+3. Run:
 
-For another webcam: `bash run.sh --camera 1`. To list serial ports without starting vision: `bash run.sh --list-ports`.
+```bash
+bash run.sh
+```
 
-A Windows starter (`run.bat`) is included from the original project, but has not been validated in this release.
+The script creates a local virtual environment and installs pinned dependencies if needed. If venv support is missing on Ubuntu, install the matching Python venv package.
 
-## Hardware integration
+Start from neutral, try the mapped gestures and press Q/Esc or Ctrl+C to exit.
+
+```bash
+bash run.sh --camera 1    # alternate webcam
+bash run.sh --list-ports  # list ports without starting vision
+```
+
+A Windows launcher is included but has not been validated for this packaged revision.
+
+## Hardware architecture
 
 | Component | Configuration |
-| --- | --- |
-| Microcontroller | ESP32 Dev Module / ESP32-WROOM-32D setup |
+|---|---|
+| Microcontroller | ESP32 Dev Module / ESP32-WROOM-32D |
 | Actuators | 4 × SG90 micro servos |
-| Left leg / right leg | GPIO 16 / 13 |
-| Left foot / right foot | GPIO 17 / 14 |
-| Communication | USB serial, 115200 baud, newline-delimited |
-| Movement | OttoDIYLib, signed EEPROM trim offsets |
+| Joint pin assignments | Left leg 16, right leg 13, left foot 17, right foot 14 |
+| Transport | USB serial, 115200 baud, newline-delimited |
+| Control | OttoDIYLib, signed EEPROM trim offsets |
 
-**Read [hardware setup](docs/hardware_setup.md) before any powered servo test.** Earlier development encountered repeated USB over-current events and device disconnections while the laptop USB was powering the servos. A software retry cannot repair an electrical fault. Do not run the motors from that unverified setup. Both firmware sketches ship with the motion lock enabled. The host also requires an explicit operator power acknowledgement in hardware mode; neither acknowledgement measures current.
+The firmware includes three gait profiles, with profile 2 as the default; nominal gait times exclude Home and other overhead.
 
-Use Arduino IDE with the Espressif ESP32 board package and OttoDIYLib; library/core versions used successfully on the original laptop were not fully recorded. Upload the matching `firmware/OTTO_Gesture_USB/OTTO_Gesture_USB.ino` only after reading the guide. The calibration sketch is a separate upload, not a second concurrent program.
+| Profile | Cycles | Period | Nominal gait time |
+|---|---:|---:|---:|
+| 1 — short | 1 | 1000 ms | 1.0 s |
+| 2 — baseline | 2 | 1000 ms | 2.0 s |
+| 3 — slow comparison | 2 | 1250 ms | 2.5 s |
 
-| Profile | Gait cycles / command | Period per cycle | Nominal motion |
-| --- | ---: | ---: | ---: |
-| 1 — Early short gait | 1 | 1000 ms | 1.0 s |
-| 2 — Original baseline (default) | 2 | 1000 ms | 2.0 s |
-| 3 — Slow comparison | 2 | 1250 ms | 2.5 s |
+**Read [hardware setup and calibration](docs/hardware_setup.md) before any powered test.** The gesture and calibration sketches are separate uploads. Arduino core/library versions for the earlier prototype were not fully recorded. Keep the default motion lock until the servo supply, wiring and power arrangement are independently verified under competent supervision.
 
-Profile selection is RAM-only. Nominal durations omit library Home and other overhead. The release does not claim one profile universally improves walking.
-
-## Reliability and engineering decisions
-
-- Neutral arming, 400 ms stable gesture, uncertainty rejection and disarming after a frame gap.
-- `HELLO` handshake and request IDs; only one outstanding movement until matched `DONE`.
-- Camera faults, serial errors and controller resets stop new commands; hardware faults latch for the session.
-- Camera-only preview has bounded retries. No auto-reconnect to the robot after a fault and no forced termination of another serial-port owner.
-- EEPROM offsets are read using signed-byte decoding; calibration can save explicitly, but only after a preview. Trim limits reject invalid stored values.
-- Rotating local diagnostics record faults and best-effort Linux kernel context. Logs are ignored by Git.
-
-## Validation
+## Validation evidence
 
 | Check | Result |
-| --- | --- |
-| Python geometry, gate, protocol and fault tests | **24 passed** |
-| Host C++ firmware mock scenarios | **5 passed** |
-| Original hardware manual action responses | Reported BUSY/DONE for all five actions |
-| Original webcam five-gesture recognition | User reported working |
-| Packaged firmware Arduino build / live hardware retest | Pending |
-| Continuous, repeatable walking with verified power | Pending |
+|---|---|
+| Python geometry, gesture gate, serial protocol and fault tests | 24/24 passed in host verification |
+| C++ firmware mock scenarios | 5/5 passed in host verification |
+| Existing GitHub Actions host checks | Passed |
+| Live webcam recognition (December 25, 2026) | All five gestures and hold-to-move reported working |
+| Earlier physical prototype command acknowledgements | BUSY/DONE reported for all five actions |
+| Packaged Arduino/ESP32 build and powered hardware retest | Pending |
+| Repeatable measured locomotion and verified servo power | Pending |
 
-Run checks without a webcam, serial device or third-party Python libraries:
+Host tests run without webcam, serial hardware or third-party Python dependencies:
 
 ```bash
 python3 -m unittest discover -s tests -v
 bash tests/run_firmware_mocks.sh   # requires g++
 ```
 
-The C++ mocks do not use actual Arduino/ESP32 libraries or exercise electronics. See [validation report](docs/validation.md).
+Firmware mocks stub Arduino, EEPROM and Otto library calls; they do not establish actual microcontroller compilation or electrical safety. See the [validation record](docs/validation.md) for test scope and limitations.
 
 ## Repository layout
 
 ```text
 Hand_Gesture.py          Webcam, inference loop and UI
-gesture_logic.py         Pure landmark geometry and gesture state machine
+gesture_logic.py         Landmark classification and gesture gate
 serial_link.py           Request/acknowledgement transport
 runtime_safety.py        Fault handling and diagnostics
 firmware/
-  OTTO_Gesture_USB/      ESP32 gait and serial controller
-  OTTO_Calibration/     Separate trim calibration tool
-tests/                   Python tests and C++ host mocks
-docs/                    Architecture, setup, validation and troubleshooting
-assets/                  Cropped physical prototype photo
+  OTTO_Gesture_USB/      Gesture-controlled ESP32 firmware
+  OTTO_Calibration/      Separate calibration tool
+tests/                   Python unit tests and C++ host mocks
+docs/                    Architecture, hardware, model and validation
+assets/                  Actual prototype photo
 run.sh / run.bat         Launch helpers
 ```
 
+## Documentation
+
 - [Architecture and protocol](docs/architecture.md)
 - [Hardware setup and calibration](docs/hardware_setup.md)
+- [Model provenance](docs/model.md)
 - [Troubleshooting](docs/troubleshooting.md)
-- [Validation & known limitations](docs/validation.md)
+- [Validation and limitations](docs/validation.md)
 - [Release notes](CHANGELOG.md)
 
-## Attribution
+## Attribution and license
 
-This project extends the open-source **Otto DIY** biped platform; it does not claim authorship of the original robot body or locomotion library. Robot control uses [OttoDIYLib](https://github.com/OttoDIY/OttoDIYLib), published under GPL-3.0, and vision uses Google's [MediaPipe Hand Landmarker](https://developers.google.com/edge/mediapipe/solutions/vision/hand_landmarker), with OpenCV, NumPy and pySerial.
+This integration extends the open-source **Otto DIY** biped platform. It does not claim authorship of the original robot body, locomotion library or pretrained vision model.
 
-## License
+The project uses [OttoDIYLib](https://github.com/OttoDIY/OttoDIYLib), [MediaPipe Hand Landmarker](https://developers.google.com/edge/mediapipe/solutions/vision/hand_landmarker), OpenCV, NumPy and pySerial. The integration source is licensed under [GPL-3.0](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md).
 
-Copyright (c) 2026 Rahul (@relvixx).
-
-The project integration source code is licensed under the
-GNU General Public License v3.0.
-
-See [LICENSE](LICENSE) and
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
-for licensing details and third-party attribution.
+**Rahul Chaudhari** · B.Tech, Automation and Robotics · [GitHub](https://github.com/Relvixx)
